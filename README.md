@@ -25,15 +25,12 @@ This project was developed as part of a graduation focus on **EEG Seizure Predic
 3. **The Guardrails**: Pre-execution SQL checking and LLM tracing for medical safety.
 
 ## 📸 System in Action
-## 📸 System in Action
 
-### 1. الاستعلام من خلال واجهة المستخدم (Streamlit UI)
-توضح هذه الصورة كيفية معالجة اللغة العربية وتقديم التقرير الطبي بشكل منسق:
+### 1.  (Streamlit UI)
 ![واجهة المستخدم للمساعد الطبي](assets/forntend1.jpeg)
-![الاجابة](assets/forntend2.jpeg)
-### 2. تتبع العمليات (LangSmith Tracing)
-هنا يظهر "العقل المدبر" وكيفية اتخاذ القرار بين البحث في قاعدة بيانات PostgreSQL والأبحاث الطبية في Pinecone:
-![تتبع عمليات الوكيل الذكي](assets/langsmith.png)
+![الاجابة](assets/frontend2.jpeg)
+### 2.(LangSmith Tracing)
+Here's where the "mastermind" comes in and how the decision is made between searching the PostgreSQL database and medical research in Pinecone:![تتبع عمليات الوكيل الذكي](assets/langsmith.png)
 
 ## 🛠️ How to Run
 1. Clone the repo: `git clone ...`
