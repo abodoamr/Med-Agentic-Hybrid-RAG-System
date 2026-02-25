@@ -30,7 +30,7 @@ This project was developed as part of a graduation focus on **EEG Seizure Predic
 ### 1. الاستعلام من خلال واجهة المستخدم (Streamlit UI)
 توضح هذه الصورة كيفية معالجة اللغة العربية وتقديم التقرير الطبي بشكل منسق:
 ![واجهة المستخدم للمساعد الطبي](assets/forntend1.jpeg)
-(assets/forntend2.png)
+![الاجابة](assets/forntend2.jpeg)
 ### 2. تتبع العمليات (LangSmith Tracing)
 هنا يظهر "العقل المدبر" وكيفية اتخاذ القرار بين البحث في قاعدة بيانات PostgreSQL والأبحاث الطبية في Pinecone:
 ![تتبع عمليات الوكيل الذكي](assets/langsmith.png)
