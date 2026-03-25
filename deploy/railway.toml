@@ -1,0 +1,23 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Railway deployment configuration
+#
+# Railway auto-detects the Dockerfile and builds from it.
+# Set environment variables (OPENAI_API_KEY, etc.) in the Railway dashboard.
+#
+# Deploy:
+#   1. Connect this repo to a Railway project
+#   2. Set env vars in Railway dashboard
+#   3. Push to main → automatic deploy
+#
+# Docs: https://docs.railway.com/reference/config-as-code
+# ──────────────────────────────────────────────────────────────────────────────
+
+[build]
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "uvicorn med_agentic_rag.app:app --host 0.0.0.0 --port $PORT"
+healthcheckPath = "/health"
+healthcheckTimeout = 30
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3

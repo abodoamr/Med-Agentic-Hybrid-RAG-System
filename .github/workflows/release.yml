@@ -1,0 +1,73 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Release Pipeline — triggered by version tags (e.g. v0.2.0)
+#
+# Builds a multi-platform Docker image and pushes it to GitHub Container
+# Registry (GHCR). GHCR is free for public repos and integrates natively
+# with GitHub — no Docker Hub account needed.
+#
+# How to trigger:
+#   git tag v0.2.0
+#   git push origin v0.2.0
+#
+# The image is then pullable as:
+#   ghcr.io/<owner>/med-agentic-rag:v0.2.0
+#   ghcr.io/<owner>/med-agentic-rag:latest
+# ──────────────────────────────────────────────────────────────────────────────
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# Write permission is required to push images to GHCR
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  release:
+    name: Build & push to GHCR
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # QEMU enables multi-platform builds (linux/amd64 + linux/arm64)
+      # so the image works on both Intel servers and Apple Silicon Macs.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # GHCR uses the GITHUB_TOKEN — no extra secrets to configure
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Extract version from the git tag (e.g. v0.2.0 → 0.2.0)
+      - name: Extract metadata (tags + labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

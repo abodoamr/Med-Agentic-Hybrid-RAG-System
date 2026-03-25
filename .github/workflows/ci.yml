@@ -1,0 +1,144 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# CI Pipeline — runs on every push and pull request
+#
+# Four jobs, each testing a different quality gate:
+#   lint     → code style (ruff, black, mypy)
+#   test     → correctness + coverage (pytest + PostgreSQL service container)
+#   build    → Docker image builds successfully (no push)
+#   security → CVE scan via Trivy (critical for healthcare/HIPAA)
+#
+# Why separate jobs instead of one big script?
+#   - Jobs run in parallel → faster feedback (lint and test start together)
+#   - A failing linter doesn't block test results (you see both at once)
+#   - Each job gets a clean runner → no state leakage between stages
+# ──────────────────────────────────────────────────────────────────────────────
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel in-progress runs for the same branch/PR — saves Actions minutes
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# ── Job 1: Lint ───────────────────────────────────────────────────────────────
+jobs:
+  lint:
+    name: Lint (ruff + black + mypy)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Ruff (linter)
+        run: ruff check .
+
+      - name: Black (formatter check)
+        run: black --check .
+
+      - name: Mypy (type checker)
+        run: mypy med_agentic_rag/
+
+  # ── Job 2: Test ─────────────────────────────────────────────────────────────
+  test:
+    name: Test (pytest + coverage)
+    runs-on: ubuntu-latest
+
+    # PostgreSQL service container — used by integration tests that need a real DB.
+    # Current unit tests mock the DB, but the container is ready for Phase 5+ tests.
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_hospital_db
+        ports:
+          - 5432:5432
+        # Health check ensures the container is ready before tests start
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install all dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run tests with coverage
+        env:
+          # These env vars satisfy pydantic-settings validation.
+          # conftest.py sets them via os.environ.setdefault(), but CI
+          # sets them here so the values are explicit and auditable.
+          OPENAI_API_KEY: sk-test-ci-fake-key
+          PINECONE_API_KEY: test-ci-fake-pinecone-key
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_hospital_db
+        run: pytest --cov-report=xml
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+  # ── Job 3: Build ────────────────────────────────────────────────────────────
+  build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    # Only run if a Dockerfile exists (added in Phase 4)
+    if: hashFiles('Dockerfile') != ''
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image (no push)
+        run: |
+          docker build \
+            --tag med-agentic-rag:ci-${{ github.sha }} \
+            --build-arg BUILDKIT_INLINE_CACHE=1 \
+            .
+
+  # ── Job 4: Security ────────────────────────────────────────────────────────
+  security:
+    name: Security scan (Trivy)
+    runs-on: ubuntu-latest
+    # Depends on build — scan the image that was just built
+    if: hashFiles('Dockerfile') != ''
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image for scanning
+        run: docker build -t med-agentic-rag:scan .
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: med-agentic-rag:scan
+          format: table
+          exit-code: 1          # Fail the job if vulnerabilities are found
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true  # Don't fail on vulns with no available fix

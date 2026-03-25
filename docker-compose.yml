@@ -1,16 +1,74 @@
-version: '3.8'
+# ──────────────────────────────────────────────────────────────────────────────
+# Full-stack: API + Frontend + PostgreSQL
+#
+# Startup order (enforced by depends_on + health checks):
+#   1. db starts → waits until pg_isready passes
+#   2. api starts → waits until /health returns 200
+#   3. frontend starts → connects to api via Docker network
+#
+# Usage:
+#   cp .env.example .env       # fill in your API keys
+#   docker compose up -d       # start all services
+#   open http://localhost:8501  # Streamlit UI
+#
+# No hardcoded passwords — all secrets come from .env at runtime.
+# ──────────────────────────────────────────────────────────────────────────────
+
 services:
+  # ── PostgreSQL ──────────────────────────────────────────────────────────────
   db:
     image: postgres:15
     container_name: hospital_pg_db
     environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: strongpassword123
-      POSTGRES_DB: hospital_db
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-hospital_db}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ── FastAPI backend ─────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hospital_rag_api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Override DATABASE_URL to point at the 'db' service via Docker network.
+      # Inside Docker, containers reach each other by service name, not localhost.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-hospital_db}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Streamlit frontend ──────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: hospital_rag_frontend
+    ports:
+      - "8501:8501"
+    environment:
+      # The frontend calls the API through the Docker network.
+      # 'api' resolves to the backend container's IP via Docker DNS.
+      API_URL: http://api:8000/ask
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
 
 volumes:
   pgdata:

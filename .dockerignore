@@ -1,0 +1,46 @@
+# ── Git ───────────────────────────────────────────────────────────────────────
+.git
+.gitignore
+
+# ── Secrets (NEVER bake into an image layer) ─────────────────────────────────
+.env
+.env.*
+
+# ── Dev / test files ─────────────────────────────────────────────────────────
+tests/
+eval/
+docs/
+assets/
+.github/
+.pre-commit-config.yaml
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+coverage.xml
+.coverage
+
+# ── Python artifacts ─────────────────────────────────────────────────────────
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# ── IDE ──────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+
+# ── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ── Data (loaded at runtime, not baked into image) ───────────────────────────
+data/
+
+# ── Docker (avoid recursive copy) ───────────────────────────────────────────
+docker-compose*.yml
+Dockerfile
+frontend/Dockerfile

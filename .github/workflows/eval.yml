@@ -1,0 +1,92 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Evaluation Pipeline — regression testing for RAG quality
+#
+# Triggers:
+#   1. Manual dispatch (workflow_dispatch) — run anytime from GitHub UI
+#   2. On changes to agent code (agents/, eval/) on main
+#
+# Why not run eval on every PR?
+#   Eval calls the real LLM API (~26 questions × ~3 LLM calls each ≈ 80+ API calls).
+#   At ~$0.01 per run that's cheap, but it adds ~5 min latency to every PR.
+#   Running on main-branch pushes catches regressions without slowing PRs.
+#
+# Secrets required (set in GitHub repo settings):
+#   OPENAI_API_KEY, PINECONE_API_KEY
+# ──────────────────────────────────────────────────────────────────────────────
+
+name: Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      category:
+        description: "Question category to evaluate (blank = all)"
+        required: false
+        type: choice
+        options:
+          - ""
+          - structured
+          - research
+          - hybrid
+          - edge_case
+  push:
+    branches: [main]
+    paths:
+      - "med_agentic_rag/agents/**"
+      - "eval/**"
+
+jobs:
+  evaluate:
+    name: Run RAG evaluation
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: test_hospital_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Load database tables
+        env:
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_hospital_db
+        run: python -m med_agentic_rag.database.setup
+
+      - name: Run evaluation
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/test_hospital_db
+        run: |
+          CATEGORY="${{ github.event.inputs.category }}"
+          if [ -n "$CATEGORY" ]; then
+            python -m eval.run_eval --category "$CATEGORY"
+          else
+            python -m eval.run_eval
+          fi
+
+      - name: Upload eval results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results-${{ github.sha }}
+          path: eval/results/*.json

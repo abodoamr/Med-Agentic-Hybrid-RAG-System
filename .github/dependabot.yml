@@ -1,0 +1,40 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Dependabot — automated dependency update PRs
+#
+# Why this matters for a medical/healthcare project:
+#   - CVEs in dependencies can be HIPAA-relevant security findings
+#   - Dependabot creates PRs automatically → you review and merge
+#   - Weekly cadence balances freshness vs PR noise
+#
+# Two ecosystems are monitored:
+#   1. pip (Python packages in pyproject.toml)
+#   2. github-actions (action versions in .github/workflows/)
+# ──────────────────────────────────────────────────────────────────────────────
+
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    labels:
+      - "dependencies"
+      - "python"
+    commit-message:
+      prefix: "deps"
+      include: "scope"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "ci"
+    commit-message:
+      prefix: "ci"
