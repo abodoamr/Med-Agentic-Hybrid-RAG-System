@@ -54,7 +54,7 @@ dev = [
     "ruff>=0.6.0",
     "mypy>=1.11.0",
     "pre-commit>=3.8.0",
-    "types-requests>=2.32.0",
+    "types-requests>=2.33.0.20260408",
 ]
 
 [tool.setuptools.packages.find]
